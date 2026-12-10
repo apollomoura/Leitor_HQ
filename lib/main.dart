@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
+import 'leitor_screen.dart';
 
 void main() {
   runApp(const LeitorHqApp());
@@ -46,6 +47,16 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(() {
         _status = 'Arquivo carregado: ${arquivo.name}';
       });
+      if (!mounted) return;
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => LeitorScreen(
+            caminhoArquivo: arquivo.path!,
+            tituloHq: arquivo.name,
+          ),
+        ),
+      );
     }
    } 
     @override
