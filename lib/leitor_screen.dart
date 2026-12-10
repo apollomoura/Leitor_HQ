@@ -6,52 +6,73 @@ import 'package:archive/archive.dart';
 class LeitorScreen extends StatefulWidget {
   final String caminhoArquivo;
   final String tituloHq;
+  final int paginaInicial;
+  final ValueChanged<int>? onPaginaAlterada;
 
   const LeitorScreen({
     super.key,
     required this.caminhoArquivo,
     required this.tituloHq,
+    this.paginaInicial = 0,
+    this.onPaginaAlterada,
   });
 
   @override
   State<LeitorScreen> createState() => _LeitorScreenState();
 }
+
 class _LeitorScreenState extends State<LeitorScreen> {
   List<Uint8List> _paginas = [];
   bool _carregando = true;
-  int _paginaAtual = 0;
+  late int _paginaAtual;
+  late PageController _pageController;
 
   @override
   void initState() {
     super.initState();
+    _paginaAtual = widget.paginaInicial;
+    _pageController = PageController(initialPage: widget.paginaInicial);
     _extrairPaginas();
   }
 
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
   Future<void> _extrairPaginas() async {
-    final bytes = await File(widget.caminhoArquivo).readAsBytes();
-    final arquivoZip = ZipDecoder().decodeBytes(bytes);
+    try {
+      final bytes = await File(widget.caminhoArquivo).readAsBytes();
+      final arquivoZip = ZipDecoder().decodeBytes(bytes);
 
-    final arquivosImagem = arquivoZip.where((arquivo) {
-      final nome = arquivo.name.toLowerCase();
-      return arquivo.isFile &&
-          (nome.endsWith('.jpg') ||
-              nome.endsWith('.jpeg') ||
-              nome.endsWith('.png') ||
-              nome.endsWith('.webp'));
-    }).toList();
+      final arquivosImagem = arquivoZip.where((arquivo) {
+        final nome = arquivo.name.toLowerCase();
+        return arquivo.isFile &&
+            (nome.endsWith('.jpg') ||
+                nome.endsWith('.jpeg') ||
+                nome.endsWith('.png') ||
+                nome.endsWith('.webp'));
+      }).toList();
 
-    arquivosImagem.sort((a, b) => a.name.compareTo(b.name));
+      arquivosImagem.sort((a, b) => a.name.compareTo(b.name));
 
-    final listaBytes = arquivosImagem
-        .map((img) => Uint8List.fromList(img.content as List<int>))
-        .toList();
+      final listaBytes = arquivosImagem
+          .map((img) => Uint8List.fromList(img.content as List<int>))
+          .toList();
 
-    setState(() {
-      _paginas = listaBytes;
-      _carregando = false;
-    });
+      setState(() {
+        _paginas = listaBytes;
+        _carregando = false;
+      });
+    } catch (e) {
+      setState(() {
+        _carregando = false;
+      });
     }
-    @override
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
@@ -69,11 +90,13 @@ class _LeitorScreenState extends State<LeitorScreen> {
           : _paginas.isEmpty
               ? const Center(child: Text('Nenhuma imagem encontrada no CBZ.'))
               : PageView.builder(
+                  controller: _pageController,
                   itemCount: _paginas.length,
                   onPageChanged: (index) {
                     setState(() {
                       _paginaAtual = index;
                     });
+                    widget.onPaginaAlterada?.call(index);
                   },
                   itemBuilder: (context, index) {
                     return InteractiveViewer(
